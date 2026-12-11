@@ -12,7 +12,7 @@ permissions:
 env:
   JAVA_VERSION: '21'
   GRADLE_VERSION: '9.2.0'
-  MOD_VERSION: '0.3.5'
+  MOD_VERSION: '0.3.6'
 
 jobs:
   build:
@@ -80,10 +80,15 @@ jobs:
           grep -q 'String projectName' src/main/java/ru/oliver/bbsaiscene/AiSceneConfig.java
           grep -q 'static String createProject' src/main/java/ru/oliver/bbsaiscene/BbsProjectFolders.java
           grep -q 'Создать проект' src/main/java/ru/oliver/bbsaiscene/AiSceneGeneratorPanel.java
-          grep -q 'chooseModel' src/main/java/ru/oliver/bbsaiscene/AiSceneGeneratorPanel.java
-          grep -q 'chooseTexture' src/main/java/ru/oliver/bbsaiscene/AiSceneGeneratorPanel.java
-          grep -q 'uniqueFilmId' src/main/java/ru/oliver/bbsaiscene/NativeFilmBuilder.java
-          echo 'BBS folders, custom project creation, titles and appearance selectors verified.'
+          grep -q 'UIModelPicker.open(getContext()' src/main/java/ru/oliver/bbsaiscene/AiSceneGeneratorPanel.java
+          grep -q 'UITexturePicker.open(getContext()' src/main/java/ru/oliver/bbsaiscene/AiSceneGeneratorPanel.java
+          grep -q 'MAX_DURATION_TICKS = 10_000' src/main/java/ru/oliver/bbsaiscene/NativeFilmBuilder.java
+          grep -q 'clamp(requestedDuration, 1, 500)' src/main/java/ru/oliver/bbsaiscene/AiSceneService.java
+          grep -q 'max_completion_tokens", 12000' src/main/java/ru/oliver/bbsaiscene/AiSceneService.java
+          grep -q 'manager.load(finalFilmId)' src/main/java/ru/oliver/bbsaiscene/NativeFilmBuilder.java
+          grep -q 'savedActorCount' src/main/java/ru/oliver/bbsaiscene/NativeFilmBuilder.java
+          grep -q 'sourceSidecar' src/main/java/ru/oliver/bbsaiscene/NativeFilmBuilder.java
+          echo 'Native model/texture pickers, 10k tick limit, token budget and .dat read-back validation verified.'
 
       - name: Build Fabric mod
         run: gradle clean build --no-daemon
@@ -118,6 +123,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.MOD_VERSION }}-source
-          path: AI-Generator-BBS-0.3.5-source.zip
+          path: AI-Generator-BBS-0.3.6-source.zip
           if-no-files-found: error
           retention-days: 30

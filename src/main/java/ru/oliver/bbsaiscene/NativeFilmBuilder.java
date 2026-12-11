@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import mchorse.bbs_mod.BBSMod;
+import mchorse.bbs_mod.BBSModClient;
 import mchorse.bbs_mod.camera.clips.overwrite.KeyframeClip;
 import mchorse.bbs_mod.camera.clips.misc.SubtitleClip;
 import mchorse.bbs_mod.film.Film;
@@ -36,7 +37,7 @@ import java.util.TreeMap;
 /** Converts the AI scene schema into a native, editable BBS Film. */
 final class NativeFilmBuilder {
     private static final int TICKS_PER_SECOND = 20;
-    private static final int MAX_DURATION_TICKS = 20 * 180;
+    private static final int MAX_DURATION_TICKS = 10_000;
     private static final String DEFAULT_MODEL = "player/steve";
     private static final String DEFAULT_TEXTURE = "models/player/steve/steve.png";
 
@@ -86,6 +87,17 @@ final class NativeFilmBuilder {
         Link selectedTexture = Link.create(textureReference);
         if (selectedTexture.path == null || selectedTexture.path.isBlank()) {
             selectedTexture = Link.assets(DEFAULT_TEXTURE);
+        }
+
+        if (BBSModClient.getModels() == null || !BBSModClient.getModels().getAvailableKeys().contains(modelKey)) {
+            throw new IOException("Модель BBS «" + modelKey + "» не найдена. Выбери существующую модель через обозреватель BBS.");
+        }
+        if (BBSMod.getProvider() == null || !BBSMod.getProvider().hasAsset(selectedTexture)) {
+            throw new IOException("Текстура/скин «" + selectedTexture + "» не найдена в ресурсах BBS. Открой обозреватель текстур и выбери существующий файл.");
+        }
+
+        if (actors(scene, "actors").isEmpty()) {
+            throw new IOException("AI-сценарий не содержит персонажей — фильм не будет сохранён как пустой.");
         }
 
         Film film = manager.create(filmId, new mchorse.bbs_mod.data.types.MapType());
@@ -224,13 +236,56 @@ final class NativeFilmBuilder {
         }
 
         String finalFilmId = filmId;
+        File savedFile = manager.getFile(finalFilmId);
         if (!manager.save(finalFilmId, film.toData().asMap())) {
-            throw new IOException("BBS не смог сохранить фильм в " + manager.getFile(finalFilmId).getAbsolutePath());
+            throw new IOException("BBS не смог сохранить фильм в " + savedFile.getAbsolutePath());
         }
 
-        return new FilmResult(title, finalFilmId, manager.getFile(finalFilmId).toPath().toAbsolutePath(),
-            actorTimelines.size(), film.camera.get().size(), totalTicks / (double) TICKS_PER_SECOND,
-            options.projectFolder() == null ? "" : options.projectFolder(), modelKey, selectedTexture.toString());
+        /* Do not report success until the native .dat exists and BBS can load it again. */
+        if (savedFile == null || !savedFile.isFile() || savedFile.length() <= 0) {
+            throw new IOException("BBS сообщил об успешном сохранении, но файл фильма не появился или пуст: "
+                + (savedFile == null ? "<null>" : savedFile.getAbsolutePath()));
+        }
+
+        Film reopened = manager.load(finalFilmId);
+        if (reopened == null) {
+            throw new IOException("Файл " + savedFile.getAbsolutePath()
+                + " создан, но BBS не смог повторно открыть его. Проверь лог latest.log.");
+        }
+
+        int savedActorCount = reopened.replays.get().size();
+        if (savedActorCount != actorTimelines.size()) {
+            throw new IOException("Проверка .dat не прошла: записано персонажей " + savedActorCount
+                + " из " + actorTimelines.size() + ".");
+        }
+        for (Replay replay : reopened.replays.get()) {
+            if (replay.keyframes.x.isEmpty() || replay.keyframes.y.isEmpty() || replay.keyframes.z.isEmpty()) {
+                throw new IOException("У персонажа «" + replay.label.get()
+                    + "» нет позиционных keyframes. Фильм не считается готовым к редактированию.");
+            }
+        }
+
+        int savedDurationTicks = reopened.calculateDuration();
+        if (savedDurationTicks < totalTicks - 1) {
+            throw new IOException("Проверка таймлайна не прошла: в .dat записано " + savedDurationTicks
+                + " тиков вместо " + totalTicks + ". Проверь keyframes BBS.");
+        }
+
+        int savedCameraClips = reopened.camera.get().size();
+        Path sourceSidecar = savedFile.toPath().resolveSibling(
+            savedFile.getName().substring(0, savedFile.getName().length() - 4) + ".ai.json");
+        boolean sourceJsonSaved = false;
+        try {
+            Files.writeString(sourceSidecar, json, java.nio.charset.StandardCharsets.UTF_8);
+            sourceJsonSaved = true;
+        } catch (IOException ignored) {
+            /* The native BBS film is already saved and verified; source JSON is a convenience sidecar. */
+        }
+
+        return new FilmResult(title, finalFilmId, savedFile.toPath().toAbsolutePath(),
+            savedActorCount, savedCameraClips, savedDurationTicks / (double) TICKS_PER_SECOND,
+            options.projectFolder() == null ? "" : options.projectFolder(), modelKey, selectedTexture.toString(),
+            savedDurationTicks, sourceJsonSaved ? sourceSidecar.toAbsolutePath() : null);
     }
 
     @SuppressWarnings("unchecked")
@@ -593,5 +648,5 @@ final class NativeFilmBuilder {
 
     record FilmResult(String title, String id, java.nio.file.Path file, int actorCount,
                       int cameraClipCount, double durationSeconds, String projectFolder,
-                      String actorModel, String actorTexture) {}
+                      String actorModel, String actorTexture, int durationTicks, java.nio.file.Path sourceJsonFile) {}
 }

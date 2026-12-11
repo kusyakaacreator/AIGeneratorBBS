@@ -63,7 +63,7 @@ final class AiSceneService {
         - Use degrees for facing_degrees. Minecraft yaw 0 faces +Z.
         - Use seconds from the start of the film for every time field.
         - Include at least one actor and one beat per important action. Keep camera shots continuous and non-overlapping.
-        - Keep scenes at or below 180 seconds and actor count at or below 12.
+        - Keep scenes at or below 500 seconds and actor count at or below 12.
 
         Action rules:
         - Use only these action names: idle, walk, run, turn, wave, greet, talk, handshake, point, cheer, clap, salute, sit, stand, nod.
@@ -121,6 +121,10 @@ final class AiSceneService {
             throw new IOException("AI API не вернул choices. Проверь, что указан Chat Completions endpoint.");
         }
         JsonObject firstChoice = choices.get(0).getAsJsonObject();
+        String finishReason = stringOr(firstChoice, "finish_reason", "");
+        if ("length".equalsIgnoreCase(finishReason)) {
+            throw new IOException("AI оборвал сценарий из-за лимита токенов. Попробуй сократить сцену или использовать модель с большим лимитом ответа.");
+        }
         JsonObject message = firstChoice.has("message") && firstChoice.get("message").isJsonObject()
             ? firstChoice.getAsJsonObject("message") : null;
         if (message == null) throw new IOException("Ответ AI не содержит message.");
@@ -167,8 +171,8 @@ final class AiSceneService {
         for (int attempt = 0; attempt < 4; attempt++) {
             JsonObject body = baseBody.deepCopy();
             if (temperature) body.addProperty("temperature", 0.65);
-            if (maxTokens) body.addProperty("max_tokens", 6000);
-            else body.addProperty("max_completion_tokens", 6000);
+            if (maxTokens) body.addProperty("max_tokens", 12000);
+            else body.addProperty("max_completion_tokens", 12000);
             if (jsonMode) {
                 JsonObject format = new JsonObject();
                 format.addProperty("type", "json_object");
@@ -224,10 +228,10 @@ final class AiSceneService {
         }
 
         HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
-            .timeout(Duration.ofSeconds(120))
+            .timeout(Duration.ofSeconds(240))
             .header("Content-Type", "application/json")
             .header("Accept", "application/json")
-            .header("User-Agent", "AI-Generator-BBS/0.3.1");
+            .header("User-Agent", "AI-Generator-BBS/0.3.6");
         if (config.apiKey != null && !config.apiKey.isBlank()) {
             builder.header("Authorization", "Bearer " + config.apiKey.trim());
         }
@@ -267,13 +271,13 @@ final class AiSceneService {
         JsonArray shots = optionalArray(scene, "camera_shots");
         if (actors.isEmpty()) throw new IOException("AI не добавил ни одного персонажа.");
         if (actors.size() > 12) throw new IOException("Слишком много персонажей (максимум 12).");
-        if (beats.size() > 200) throw new IOException("Слишком много действий (максимум 200).");
-        if (shots.size() > 60) throw new IOException("Слишком много планов камеры (максимум 60).");
+        if (beats.size() > 500) throw new IOException("Слишком много действий (максимум 200).");
+        if (shots.size() > 150) throw new IOException("Слишком много планов камеры (максимум 60).");
 
         scene.addProperty("title", cleanText(stringOr(scene, "title", "AI Scene"), 64, "AI Scene"));
         double requestedDuration = number(scene, "duration_seconds", 30);
         if (!Double.isFinite(requestedDuration) || requestedDuration <= 0) requestedDuration = 30;
-        double duration = clamp(requestedDuration, 1, 180);
+        double duration = clamp(requestedDuration, 1, 500);
 
         Set<String> actorIds = new HashSet<>();
         Map<String, String> actorNames = new HashMap<>();
@@ -328,8 +332,8 @@ final class AiSceneService {
             double beatDuration = number(beat, "duration_seconds", 1);
             if (!Double.isFinite(at) || at < 0) at = 0;
             if (!Double.isFinite(beatDuration) || beatDuration <= 0) beatDuration = 1;
-            at = clamp(at, 0, 179.9);
-            beatDuration = clamp(beatDuration, 0.1, 180 - at);
+            at = clamp(at, 0, 499.9);
+            beatDuration = clamp(beatDuration, 0.1, 500 - at);
             beat.addProperty("at_seconds", at);
             beat.addProperty("duration_seconds", beatDuration);
             beat.addProperty("action", normalizeAction(stringOr(beat, "action", "idle")));
@@ -367,7 +371,7 @@ final class AiSceneService {
         double previousEnd = 0;
         JsonObject lastShot = null;
         for (JsonObject shot : orderedShots) {
-            if (previousEnd >= 180.0) break;
+            if (previousEnd >= 500.0) break;
 
             double rawFrom = number(shot, "from_seconds", previousEnd);
             double rawTo = number(shot, "to_seconds", rawFrom + 5.0);
@@ -376,9 +380,9 @@ final class AiSceneService {
 
             /* Convert camera output into one continuous timeline. AI providers sometimes return
                tiny gaps or overlapping shots; BBS otherwise has no active camera clip in those gaps. */
-            double shotLength = clamp(rawTo - rawFrom, 0.25, 180.0);
+            double shotLength = clamp(rawTo - rawFrom, 0.25, 500.0);
             double from = previousEnd;
-            double to = Math.min(180.0, from + shotLength);
+            double to = Math.min(500.0, from + shotLength);
             if (to - from < 0.1) break;
 
             shot.addProperty("from_seconds", from);
@@ -412,7 +416,7 @@ final class AiSceneService {
             lastShot = fallback;
         }
 
-        double sceneEnd = clamp(Math.max(duration, maxEventTime), 1, 180);
+        double sceneEnd = clamp(Math.max(duration, maxEventTime), 1, 500);
         if (lastShot != null && previousEnd < sceneEnd) {
             JsonObject continuation = new JsonObject();
             continuation.addProperty("from_seconds", previousEnd);
@@ -432,7 +436,9 @@ final class AiSceneService {
             previousEnd = sceneEnd;
         }
 
-        scene.addProperty("duration_seconds", clamp(Math.max(sceneEnd, previousEnd), 1, 180));
+        double finalDuration = clamp(Math.max(sceneEnd, previousEnd), 1, 500);
+        scene.addProperty("duration_seconds", finalDuration);
+        scene.addProperty("duration_ticks", Math.min(10_000, (int) Math.ceil(finalDuration * 20.0)));
         scene.add("actors", actors);
         scene.add("beats", beats);
         scene.add("camera_shots", normalizedShots);

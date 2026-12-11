@@ -8,18 +8,17 @@ import mchorse.bbs_mod.ui.dashboard.UIDashboard;
 import mchorse.bbs_mod.ui.dashboard.panels.UIDashboardPanel;
 import mchorse.bbs_mod.ui.framework.elements.UIElement;
 import mchorse.bbs_mod.ui.framework.elements.buttons.UIButton;
+import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextarea;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIStringOverlayPanel;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIText;
+import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIModelPicker;
 import net.minecraft.client.MinecraftClient;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -55,7 +54,7 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
         place(heading, 18, 12, 0.95F, 26);
         add(heading);
 
-        UIText help = new UIText("Опиши сцену. Генератор сохранит её в выбранную папку BBS; модель и скин можно будет менять и после импорта.");
+        UIText help = new UIText("Опиши сцену до 10 000 тиков (500 секунд). Фильм сохранится в проект BBS; каждого персонажа можно редактировать отдельно.");
         place(help, 18, 40, 0.95F, 34);
         add(help);
 
@@ -242,57 +241,46 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
     private void chooseModel() {
         try {
             if (BBSModClient.getModels() == null) {
-                status.text("Менеджер моделей BBS ещё не загружен.");
+                status.text("Менеджер моделей BBS ещё не загружен. Открой редактор BBS и попробуй снова.");
                 return;
             }
-            List<String> models = new ArrayList<>(BBSModClient.getModels().getAvailableKeys());
-            models.sort(String.CASE_INSENSITIVE_ORDER);
-            if (models.isEmpty()) {
-                status.text("BBS пока не обнаружил доступных моделей.");
-                return;
-            }
-            UIStringOverlayPanel picker = new UIStringOverlayPanel(
-                IKey.raw("Выбери модель BBS"), models, actorModelBox::setText);
-            picker.set(actorModelBox.getText());
-            dashboard.overlay.add(picker);
+
+            UIModelPicker.open(getContext(), actorModelBox.getText().trim(), selected -> {
+                if (selected == null || selected.isBlank()) return;
+                actorModelBox.setText(selected);
+                status.text("Выбрана модель BBS: " + selected);
+            });
         } catch (Exception exception) {
-            status.text("Не удалось получить список моделей BBS: " + safeMessage(exception));
+            status.text("Не удалось открыть штатный обозреватель моделей BBS: " + safeMessage(exception));
         }
     }
 
     private void chooseTexture() {
         try {
             if (BBSMod.getProvider() == null) {
-                status.text("Провайдер ресурсов BBS ещё не загружен.");
+                status.text("Провайдер ресурсов BBS ещё не загружен. Перезайди в мир и попробуй снова.");
                 return;
             }
-            Collection<Link> available = BBSMod.getProvider().getLinksFromPath(Link.assets("models"), true);
-            List<Link> textures = new ArrayList<>();
-            for (Link link : available) {
-                String path = link.path.toLowerCase(java.util.Locale.ROOT);
-                if (path.endsWith(".png") || path.endsWith(".jpg") || path.endsWith(".jpeg")) textures.add(link);
-            }
-            Collection<Link> generalTextures = BBSMod.getProvider().getLinksFromPath(Link.assets("textures"), true);
-            for (Link link : generalTextures) {
-                String path = link.path.toLowerCase(java.util.Locale.ROOT);
-                if ((path.endsWith(".png") || path.endsWith(".jpg") || path.endsWith(".jpeg")) && !textures.contains(link)) {
-                    textures.add(link);
-                }
-            }
-            textures.sort(Comparator.comparing(Link::toString, String.CASE_INSENSITIVE_ORDER));
-            if (textures.isEmpty()) {
-                status.text("BBS не обнаружил текстур. Можно вручную ввести путь в поле скина.");
+
+            Link current = actorTextureBox.getText().isBlank()
+                ? Link.assets("models/player/steve/steve.png")
+                : Link.create(actorTextureBox.getText().trim());
+
+            UITexturePicker picker = UITexturePicker.open(getContext(), current, selected -> {
+                if (selected == null) return;
+                actorTextureBox.setText(selected.toString());
+                status.text("Выбрана текстура/скин BBS: " + selected);
+            });
+
+            if (picker == null) {
+                status.text("Обозреватель текстур BBS уже открыт. Закрой его, чтобы открыть снова.");
                 return;
             }
-            UIStringOverlayPanel picker = UIStringOverlayPanel.links(
-                IKey.raw("Выбери текстуру или скин BBS"), textures,
-                selected -> actorTextureBox.setText(selected == null ? "" : selected.toString()));
-            if (!actorTextureBox.getText().isBlank()) {
-                picker.set(Link.create(actorTextureBox.getText().trim()));
-            }
-            dashboard.overlay.add(picker);
+
+            picker.withModelPreview(actorModelBox.getText().trim());
+            status.text("Открыт штатный обозреватель ресурсов BBS. Выбери PNG-текстуру или скин.");
         } catch (Exception exception) {
-            status.text("Не удалось получить список текстур BBS: " + safeMessage(exception));
+            status.text("Не удалось открыть обозреватель текстур BBS: " + safeMessage(exception));
         }
     }
 
@@ -390,7 +378,8 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
 
             try {
                 NativeFilmBuilder.FilmResult film = NativeFilmBuilder.create(lastJson, lastPrompt, exportOptions);
-                status.text(successMessage(film));
+                status.text(successMessage(film) + " AI-сценарий: " + result.actorCount() + " актёров, "
+                    + result.beatCount() + " действий, " + result.shotCount() + " планов камеры. JSON: " + result.file());
             } catch (Exception exception) {
                 status.text("Сценарий готов и сохранён в JSON, но фильм BBS не создан: "
                     + safeMessage(exception) + ". Проверь папку проекта и нажми «Сохранить в проект» ещё раз.");
@@ -437,11 +426,12 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
     private String successMessage(NativeFilmBuilder.FilmResult film) {
         String folder = film.projectFolder() == null || film.projectFolder().isBlank()
             ? "основная библиотека" : film.projectFolder();
-        return "«" + film.title() + "» сохранён в проект «" + folder + "». Персонажей: "
-            + film.actorCount() + ", клипов: " + film.cameraClipCount() + ", длительность: "
-            + String.format(java.util.Locale.ROOT, "%.1f", film.durationSeconds()) + " сек. "
-            + "Модель: " + film.actorModel() + ", текстура: " + film.actorTexture()
-            + ". В редакторе BBS можно менять внешний вид каждого Replay-персонажа отдельно.";
+        return "Проверено: фильм «" + film.title() + "» сохранён и повторно загружен BBS из .dat. Проект: «"
+            + folder + "». Replay-персонажей: " + film.actorCount() + ", клипов камеры/субтитров: "
+            + film.cameraClipCount() + ", длительность: " + film.durationTicks() + " тиков ("
+            + String.format(java.util.Locale.ROOT, "%.1f", film.durationSeconds()) + " сек.). Файл: "
+            + film.file() + ". Стартовая модель: " + film.actorModel() + ", текстура: " + film.actorTexture()
+            + ". Каждый Replay-персонаж дальше редактируется отдельно в BBS.";
     }
 
     private void copyJson() {
