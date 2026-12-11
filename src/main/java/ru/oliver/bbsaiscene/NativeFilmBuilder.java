@@ -81,8 +81,8 @@ final class NativeFilmBuilder {
         }
         Files.createDirectories(destinationPath.getParent());
 
-        String modelKey = cleanText(options.actorModel(), 160, DEFAULT_MODEL);
-        String textureReference = cleanText(options.actorTexture(), 320, "assets:" + DEFAULT_TEXTURE);
+        String modelKey = safeOptionText(options.actorModel(), 160, DEFAULT_MODEL);
+        String textureReference = safeOptionText(options.actorTexture(), 320, "assets:" + DEFAULT_TEXTURE);
         Link selectedTexture = Link.create(textureReference);
         if (selectedTexture.path == null || selectedTexture.path.isBlank()) {
             selectedTexture = Link.assets(DEFAULT_TEXTURE);
@@ -498,6 +498,13 @@ final class NativeFilmBuilder {
 
     private static double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(max, value));
+    }
+
+    private static String safeOptionText(String value, int maxLength, String fallback) {
+        String cleaned = value == null ? "" : value.trim().replace('\u0000', ' ');
+        if (cleaned.isBlank()) cleaned = fallback;
+        if (cleaned.length() > maxLength) cleaned = cleaned.substring(0, maxLength);
+        return cleaned;
     }
 
     private static String cleanFileName(String value) {
