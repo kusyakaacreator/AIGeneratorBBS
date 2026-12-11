@@ -33,6 +33,7 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
     private final UITextbox aiModelBox;
     private final UITextbox apiKeyBox;
     private final UITextbox sceneTitleBox;
+    private final UITextbox projectNameBox;
     private final UITextbox actorModelBox;
     private final UITextbox actorTextureBox;
     private final UIButton projectButton;
@@ -87,86 +88,100 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
         place(sceneTitleBox, 0.335F, 0.395F, 0.58F, 25);
         add(sceneTitleBox);
 
+        UIText newProjectLabel = new UIText("ИЛИ СОЗДАЙ НОВЫЙ ПРОЕКТ В БИБЛИОТЕКЕ BBS");
+        place(newProjectLabel, 18, 0.435F, 0.95F, 18);
+        add(newProjectLabel);
+
+        projectNameBox = new UITextbox();
+        projectNameBox.background(true).border().placeholder(IKey.raw("Название нового проекта"));
+        projectNameBox.setText(config.projectName);
+        place(projectNameBox, 18, 0.465F, 0.63F, 25);
+        add(projectNameBox);
+
+        UIButton createProjectButton = new UIButton(IKey.raw("Создать проект"), button -> createProject());
+        place(createProjectButton, 0.67F, 0.465F, 0.27F, 25);
+        add(createProjectButton);
+
         UIText appearanceLabel = new UIText("ВНЕШНОСТЬ ПЕРСОНАЖЕЙ (МОЖНО ИЗМЕНИТЬ ПОЗЖЕ В BBS)");
-        place(appearanceLabel, 18, 0.45F, 0.95F, 18);
+        place(appearanceLabel, 18, 0.51F, 0.95F, 18);
         add(appearanceLabel);
 
         actorModelBox = new UITextbox();
         actorModelBox.background(true).border().placeholder(IKey.raw("Модель BBS, например player/steve"));
         actorModelBox.setText(config.actorModel);
-        place(actorModelBox, 18, 0.485F, 0.27F, 25);
+        place(actorModelBox, 18, 0.545F, 0.27F, 25);
         add(actorModelBox);
 
         UIButton pickModel = new UIButton(IKey.raw("Выбрать модель"), button -> chooseModel());
-        place(pickModel, 0.30F, 0.485F, 112, 25);
+        place(pickModel, 0.30F, 0.545F, 112, 25);
         add(pickModel);
 
         actorTextureBox = new UITextbox();
         actorTextureBox.background(true).border().placeholder(IKey.raw("Путь текстуры / скина BBS"));
         actorTextureBox.setText(config.actorTexture);
-        place(actorTextureBox, 0.49F, 0.485F, 0.27F, 25);
+        place(actorTextureBox, 0.49F, 0.545F, 0.27F, 25);
         add(actorTextureBox);
 
         UIButton pickTexture = new UIButton(IKey.raw("Выбрать скин"), button -> chooseTexture());
-        place(pickTexture, 0.78F, 0.485F, 106, 25);
+        place(pickTexture, 0.78F, 0.545F, 106, 25);
         add(pickTexture);
 
         UIText settingsLabel = new UIText("ПОДКЛЮЧЕНИЕ К AI");
-        place(settingsLabel, 18, 0.545F, 0.95F, 18);
+        place(settingsLabel, 18, 0.60F, 0.95F, 18);
         add(settingsLabel);
 
         endpointBox = new UITextbox();
         endpointBox.background(true).border().placeholder(IKey.raw("Адрес OpenAI-совместимого Chat Completions API"));
         endpointBox.setText(config.endpoint);
-        place(endpointBox, 18, 0.58F, 0.48F, 24);
+        place(endpointBox, 18, 0.635F, 0.48F, 24);
         add(endpointBox);
 
         aiModelBox = new UITextbox();
         aiModelBox.background(true).border().placeholder(IKey.raw("AI-модель, например gpt-4o-mini"));
         aiModelBox.setText(config.model);
-        place(aiModelBox, 0.52F, 0.58F, 0.20F, 24);
+        place(aiModelBox, 0.52F, 0.635F, 0.20F, 24);
         add(aiModelBox);
 
         apiKeyBox = new UITextbox();
         apiKeyBox.background(true).border().placeholder(IKey.raw("Новый API-ключ (пусто = использовать сохранённый)"));
         apiKeyBox.setText("");
-        place(apiKeyBox, 18, 0.625F, 0.70F, 24);
+        place(apiKeyBox, 18, 0.675F, 0.70F, 24);
         add(apiKeyBox);
 
         generateButton = new UIButton(IKey.raw("Создать сцену"), button -> generateScene());
-        place(generateButton, 18, 0.675F, 130, 26);
+        place(generateButton, 18, 0.725F, 130, 26);
         add(generateButton);
 
         UIButton saveSettings = new UIButton(IKey.raw("Сохранить настройки"), button -> saveSettings());
-        place(saveSettings, 156, 0.675F, 150, 26);
+        place(saveSettings, 156, 0.725F, 150, 26);
         add(saveSettings);
 
         UIButton copy = new UIButton(IKey.raw("Копировать JSON"), button -> copyJson());
-        place(copy, 314, 0.675F, 120, 26);
+        place(copy, 314, 0.725F, 120, 26);
         add(copy);
 
         createFilmButton = new UIButton(IKey.raw("Сохранить в проект"), button -> createFilmFromJson());
         createFilmButton.setEnabled(false);
-        place(createFilmButton, 442, 0.675F, 142, 26);
+        place(createFilmButton, 442, 0.725F, 142, 26);
         add(createFilmButton);
 
         UIButton testFilmButton = new UIButton(IKey.raw("Тестовый фильм"), button -> createTestFilm());
-        place(testFilmButton, 18, 0.725F, 142, 26);
+        place(testFilmButton, 18, 0.775F, 142, 26);
         add(testFilmButton);
 
         status = new UIText("Выбери папку BBS, задай название и внешний вид персонажей. Тестовый фильм работает без API-ключа.");
-        place(status, 170, 0.725F, 0.72F, 30);
+        place(status, 170, 0.775F, 0.72F, 30);
         add(status);
 
         UIText resultLabel = new UIText("РЕЗУЛЬТАТ СЦЕНАРИЯ (JSON)");
-        place(resultLabel, 18, 0.785F, 0.95F, 18);
+        place(resultLabel, 18, 0.835F, 0.95F, 18);
         add(resultLabel);
 
         resultBox = new UITextarea(text -> {});
         resultBox.background(true).wrap().padding(6);
         resultBox.setText("Здесь появится сценарий. После создания фильм сохранится в выбранную папку BBS.");
         resultBox.setEnabled(false);
-        place(resultBox, 18, 0.82F, 0.95F, 0.17F);
+        place(resultBox, 18, 0.87F, 0.95F, 0.12F);
         add(resultBox);
     }
 
@@ -194,6 +209,8 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
             UIStringOverlayPanel picker = new UIStringOverlayPanel(
                 IKey.raw("Выбери папку проекта из библиотеки фильмов BBS"), true, projects, selected -> {
                     selectedProjectFolder = selected == null ? "" : selected;
+                    projectNameBox.setText(selectedProjectFolder.isBlank()
+                        ? "" : selectedProjectFolder.substring(selectedProjectFolder.lastIndexOf('/') + 1));
                     updateProjectButton();
                     status.text(selectedProjectFolder.isBlank()
                         ? "Выбрана основная библиотека BBS."
@@ -206,6 +223,19 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
             }
         } catch (Exception exception) {
             status.text("Не удалось прочитать проекты BBS: " + safeMessage(exception));
+        }
+    }
+
+    private void createProject() {
+        try {
+            String created = BbsProjectFolders.createProject(projectNameBox.getText());
+            selectedProjectFolder = created;
+            projectNameBox.setText(created.substring(created.lastIndexOf('/') + 1));
+            updateProjectButton();
+            currentConfig().save();
+            status.text("Проект «" + created + "» создан в библиотеке фильмов BBS и выбран для сохранения сцен.");
+        } catch (Exception exception) {
+            status.text("Не удалось создать проект: " + safeMessage(exception));
         }
     }
 
@@ -283,6 +313,7 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
         String newKey = apiKeyBox.getText().trim();
         config.apiKey = newKey.isBlank() ? AiSceneConfig.load().apiKey : newKey;
         config.projectFolder = selectedProjectFolder == null ? "" : selectedProjectFolder;
+        config.projectName = projectNameBox.getText().trim();
         config.sceneTitle = sceneTitleBox.getText().trim();
         config.actorModel = actorModelBox.getText().trim();
         config.actorTexture = actorTextureBox.getText().trim();

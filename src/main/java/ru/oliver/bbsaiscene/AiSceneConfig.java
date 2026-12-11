@@ -19,6 +19,7 @@ final class AiSceneConfig {
 
     /* BBS film library target and appearance defaults for newly generated Replay actors. */
     String projectFolder = "";
+    String projectName = "";
     String sceneTitle = "";
     String actorModel = "player/steve";
     String actorTexture = "assets:models/player/steve/steve.png";
@@ -44,6 +45,7 @@ final class AiSceneConfig {
         if (model == null || model.isBlank()) model = "gpt-4o-mini";
         if (apiKey == null) apiKey = "";
         if (projectFolder == null) projectFolder = "";
+        if (projectName == null) projectName = "";
         if (sceneTitle == null) sceneTitle = "";
         if (actorModel == null || actorModel.isBlank()) actorModel = "player/steve";
         if (actorTexture == null || actorTexture.isBlank()) actorTexture = "assets:models/player/steve/steve.png";

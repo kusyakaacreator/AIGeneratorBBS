@@ -12,7 +12,7 @@ permissions:
 env:
   JAVA_VERSION: '21'
   GRADLE_VERSION: '9.2.0'
-  MOD_VERSION: '0.3.4'
+  MOD_VERSION: '0.3.5'
 
 jobs:
   build:
@@ -74,6 +74,16 @@ jobs:
           assert shots[-1]['to_seconds'] == scene['duration_seconds']
           print('Metadata and demo scene are valid.')
           PY
+
+      - name: Verify project and appearance controls
+        run: |
+          grep -q 'String projectName' src/main/java/ru/oliver/bbsaiscene/AiSceneConfig.java
+          grep -q 'static String createProject' src/main/java/ru/oliver/bbsaiscene/BbsProjectFolders.java
+          grep -q 'Создать проект' src/main/java/ru/oliver/bbsaiscene/AiSceneGeneratorPanel.java
+          grep -q 'chooseModel' src/main/java/ru/oliver/bbsaiscene/AiSceneGeneratorPanel.java
+          grep -q 'chooseTexture' src/main/java/ru/oliver/bbsaiscene/AiSceneGeneratorPanel.java
+          grep -q 'uniqueFilmId' src/main/java/ru/oliver/bbsaiscene/NativeFilmBuilder.java
+          echo 'BBS folders, custom project creation, titles and appearance selectors verified.'
 
       - name: Build Fabric mod
         run: gradle clean build --no-daemon

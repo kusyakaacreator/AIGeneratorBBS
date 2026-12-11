@@ -26,6 +26,7 @@ final class BbsProjectFolders {
         if (folder == null) throw new IOException("BBS не определил папку библиотеки фильмов.");
 
         Path root = folder.toPath().toAbsolutePath().normalize();
+        Files.createDirectories(root);
         List<String> projects = new ArrayList<>();
         try (Stream<Path> paths = Files.walk(root, 6)) {
             paths.filter(Files::isDirectory)
@@ -38,6 +39,41 @@ final class BbsProjectFolders {
 
         projects.sort(String.CASE_INSENSITIVE_ORDER);
         return projects;
+    }
+
+    static String createProject(String requestedName) throws IOException {
+        FilmManager manager = BBSMod.getFilms();
+        if (manager == null) throw new IOException("BBS FilmManager ещё не инициализирован.");
+
+        File folder = manager.getFolder();
+        if (folder == null) throw new IOException("BBS не определил папку библиотеки фильмов.");
+
+        String name = requestedName == null ? "" : requestedName.trim();
+        name = name.replaceAll("[\\p{Cntrl}/\\\\<>:\"|?*]", "_")
+            .replaceAll("\\s+", " ")
+            .replaceAll("^[. ]+|[. ]+$", "");
+        if (name.isBlank() || name.equals(".") || name.equals("..")) {
+            throw new IOException("Введи допустимое название проекта.");
+        }
+        if (name.length() > 64) name = name.substring(0, 64).trim();
+
+        Path root = folder.toPath().toAbsolutePath().normalize();
+        Files.createDirectories(root);
+        Path realRoot = root.toRealPath();
+        Path destination = realRoot.resolve(name).normalize();
+        if (!destination.startsWith(realRoot)) {
+            throw new IOException("Название проекта содержит недопустимый путь.");
+        }
+
+        Files.createDirectories(destination);
+        Path realDestination = destination.toRealPath();
+        if (!realDestination.startsWith(realRoot)) {
+            throw new IOException("Папка проекта выходит за пределы библиотеки фильмов BBS.");
+        }
+        if (!Files.isDirectory(realDestination)) {
+            throw new IOException("Элемент с таким именем уже существует и не является папкой.");
+        }
+        return realRoot.relativize(realDestination).toString().replace(File.separatorChar, '/');
     }
 
     static Path resolveProjectFolder(FilmManager manager, String selectedFolder) throws IOException {
