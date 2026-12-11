@@ -1,0 +1,50 @@
+plugins {
+    id 'fabric-loom' version '1.15.5'
+}
+
+group = 'ru.oliver'
+version = '0.3.1'
+
+base {
+    archivesName = 'ai-generator-bbs'
+}
+
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft 'com.mojang:minecraft:1.20.1'
+    mappings 'net.fabricmc:yarn:1.20.1+build.10:v2'
+    modImplementation 'net.fabricmc:fabric-loader:0.16.14'
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.92.13+1.20.1'
+
+    // BBS FS is not published as a normal Maven dependency. This is the exact 2.7 / 1.20.1 JAR
+    // supplied for this project; keep it in libs when building through GitHub Actions.
+    modImplementation files('libs/bbs-2.7-1.20.1.jar')
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+jar {
+    from('LICENSE') {
+        rename { 'LICENSE_ai-generator-bbs' }
+    }
+}

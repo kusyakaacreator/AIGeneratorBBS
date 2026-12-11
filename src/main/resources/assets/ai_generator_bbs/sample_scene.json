@@ -1,0 +1,113 @@
+{
+  "title": "Parliament Meeting",
+  "duration_seconds": 24,
+  "actors": [
+    {
+      "id": "candidate_a",
+      "name": "Candidate A",
+      "role": "visiting politician",
+      "start_position": [-1.5, 64, 0],
+      "facing_degrees": 90
+    },
+    {
+      "id": "candidate_b",
+      "name": "Candidate B",
+      "role": "host politician",
+      "start_position": [1.5, 64, 0],
+      "facing_degrees": -90
+    }
+  ],
+  "beats": [
+    {
+      "at_seconds": 0,
+      "duration_seconds": 3,
+      "actor_id": "candidate_a",
+      "action": "walk",
+      "description": "Candidate A approaches Candidate B",
+      "target_position": [-0.5, 64, 0],
+      "facing_degrees": 90
+    },
+    {
+      "at_seconds": 0,
+      "duration_seconds": 3,
+      "actor_id": "candidate_b",
+      "action": "walk",
+      "description": "Candidate B takes a step forward",
+      "target_position": [0.5, 64, 0],
+      "facing_degrees": -90
+    },
+    {
+      "at_seconds": 3,
+      "duration_seconds": 2,
+      "actor_id": "candidate_a",
+      "action": "handshake",
+      "description": "The politicians shake hands",
+      "dialogue": "Рад вас видеть."
+    },
+    {
+      "at_seconds": 3,
+      "duration_seconds": 2,
+      "actor_id": "candidate_b",
+      "action": "handshake",
+      "description": "The politicians shake hands",
+      "dialogue": "Взаимно."
+    },
+    {
+      "at_seconds": 7,
+      "duration_seconds": 5,
+      "actor_id": "candidate_a",
+      "action": "talk",
+      "description": "Candidate A speaks to the journalists",
+      "dialogue": "Сегодня мы представляем нашу программу."
+    },
+    {
+      "at_seconds": 13,
+      "duration_seconds": 2,
+      "actor_id": "candidate_b",
+      "action": "wave",
+      "description": "Candidate B greets the crowd"
+    }
+  ],
+  "camera_shots": [
+    {
+      "from_seconds": 0,
+      "to_seconds": 3,
+      "shot_type": "wide",
+      "description": "Establish the two politicians and the meeting area",
+      "camera_position": [0, 67, -7],
+      "look_at": [0, 65, 0],
+      "camera_position_end": [0, 66, -5],
+      "look_at_end": [0, 65, 0],
+      "fov": 70
+    },
+    {
+      "from_seconds": 3,
+      "to_seconds": 6,
+      "shot_type": "close-up",
+      "description": "Show the handshake",
+      "camera_position": [-2.5, 66, -3],
+      "look_at": [0, 65, 0],
+      "fov": 52
+    },
+    {
+      "from_seconds": 6,
+      "to_seconds": 18,
+      "shot_type": "medium",
+      "description": "Frame the speaker and the audience",
+      "camera_position": [0, 66, -4],
+      "look_at": [-0.5, 65, 0],
+      "camera_position_end": [1, 66, -3],
+      "look_at_end": [-0.5, 65, 0],
+      "fov": 58
+    },
+    {
+      "from_seconds": 18,
+      "to_seconds": 24,
+      "shot_type": "wide",
+      "description": "Return to the full meeting scene",
+      "camera_position": [0, 68, -8],
+      "look_at": [0, 65, 0],
+      "fov": 72
+    }
+  ]
+}
