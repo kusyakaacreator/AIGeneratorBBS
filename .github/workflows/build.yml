@@ -108,3 +108,16 @@ jobs:
           path: build/libs/ai-generator-bbs-${{ env.MOD_VERSION }}.jar
           if-no-files-found: error
           retention-days: 30
+
+      - name: Package complete source project
+        run: |
+          zip -qr "AI-Generator-BBS-${MOD_VERSION}-source.zip" . \
+            -x ".git/*" "./.git/*" "build/*" "./build/*" ".gradle/*" "./.gradle/*"
+
+      - name: Upload source project
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.MOD_VERSION }}-source
+          path: AI-Generator-BBS-${MOD_VERSION}-source.zip
+          if-no-files-found: error
+          retention-days: 30
