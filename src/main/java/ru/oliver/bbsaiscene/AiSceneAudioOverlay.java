@@ -24,7 +24,7 @@ final class AiSceneAudioOverlay extends UIOverlayPanel{
         actorIds.put(GLOBAL,"");if(choices!=null)for(ActorChoice c:choices){if(c.id()==null||c.id().isBlank())continue;String label=c.label()+" ["+c.id()+"]";actorIds.put(label,c.id());}
         actorLabel=actorIds.entrySet().stream().filter(e->e.getValue().equals(actor)).map(Map.Entry::getKey).findFirst().orElse(GLOBAL);
         soundButton=new UIButton(IKey.raw(soundLabel()),b->chooseSound());soundButton.w(230).h(28);
-        actorButton=new UIButton(IKey.raw(actorLabel()),b->chooseActor());actorButton.w(230).h(28);
+        actorButton=new UIButton(IKey.raw(actorLabel),b->chooseActor());actorButton.w(230).h(28);
         start=new UITrackpad(v->{}).limit(0,500).increment(.1);start.setValue(settings.startSeconds());start.w(220).h(26);
         volume=new UITrackpad(v->{}).limit(0,1).increment(.05);volume.setValue(settings.volume());volume.w(220).h(26);
         distance=new UITrackpad(v->{}).limit(1,256).increment(1);distance.setValue(settings.maxDistance());distance.w(220).h(26);
