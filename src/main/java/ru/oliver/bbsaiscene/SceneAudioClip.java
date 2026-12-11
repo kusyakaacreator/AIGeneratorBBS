@@ -58,7 +58,7 @@ public final class SceneAudioClip extends AudioClientClip {
             AL10.alSourcef(p.getSource(),AL10.AL_ROLLOFF_FACTOR,0.0F);
             if(!attached){p.setRelative(true);p.setPosition(0,0,0);p.setVelocity(0,0,0);}
             else if(emitter!=null){
-                p.setRelative(false);p.setPosition((float)e.getX(),(float)(e.getY()+e.getEyeHeight()),(float)e.getZ());
+                p.setRelative(false);p.setPosition((float)emitter.getX(),(float)(emitter.getY()+emitter.getEyeHeight()),(float)emitter.getZ());
                 Vec3d v=emitter.getVelocity();p.setVelocity((float)v.x,(float)v.y,(float)v.z);
             }else p.setRelative(false);
         }
