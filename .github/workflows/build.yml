@@ -12,7 +12,7 @@ permissions:
 env:
   JAVA_VERSION: '21'
   GRADLE_VERSION: '9.2.0'
-  MOD_VERSION: '0.3.6'
+  MOD_VERSION: '0.3.7'
 
 jobs:
   build:
@@ -32,7 +32,12 @@ jobs:
       - name: Verify BBS addon API contract
         run: |
           javap -classpath libs/bbs-2.7-1.20.1.jar -c -p mchorse.bbs_mod.BBSModClient | grep -q 'bbs-client-addon'
+          javap -classpath libs/bbs-2.7-1.20.1.jar -c -p mchorse.bbs_mod.BBSMod | grep -q 'bbs-addon'
+          javap -classpath libs/bbs-2.7-1.20.1.jar mchorse.bbs_mod.camera.clips.misc.AudioClientClip | grep -q 'scheduleAudio(mchorse.bbs_mod.utils.clips.ClipContext, mchorse.bbs_mod.camera.clips.misc.AudioClip, float, float)'
+          javap -classpath libs/bbs-2.7-1.20.1.jar mchorse.bbs_mod.audio.SoundPlayer | grep -q 'setPosition(float, float, float)'
+          javap -classpath libs/bbs-2.7-1.20.1.jar mchorse.bbs_mod.ui.framework.elements.overlay.UISoundOverlayPanel | grep -q 'UISoundOverlayPanel'
           jar tf libs/bbs-2.7-1.20.1.jar | grep -q 'mchorse/bbs_mod/api/BBSAddonMod.class'
+          jar tf libs/bbs-2.7-1.20.1.jar | grep -q 'mchorse/bbs_mod/api/events/RegisterCameraClipsEvent.class'
           jar tf libs/bbs-2.7-1.20.1.jar | grep -q 'mchorse/bbs_mod/api/client/events/RegisterDashboardPanelsEvent.class'
 
       - name: Set up Java
@@ -51,7 +56,8 @@ jobs:
           grep -q "modCompileOnly 'net.fabricmc.fabric-api:fabric-api:0.92.6+1.20.1'" build.gradle
           grep -q '"fabric-api": "\*"' src/main/resources/fabric.mod.json
           grep -q '"bbs-client-addon"' src/main/resources/fabric.mod.json
-          echo "BBS client addon entrypoint: bbs-client-addon"
+          grep -q '"bbs-addon"' src/main/resources/fabric.mod.json
+          echo "BBS addon entrypoints: bbs-addon + bbs-client-addon"
           echo "Forge runtime: Forge 1.20.1 + Sinytra Connector 1.0.0-beta.49 + user's Forgified Fabric API"
 
       - name: Validate metadata and demo scene
@@ -62,6 +68,7 @@ jobs:
           mod = json.loads(Path('src/main/resources/fabric.mod.json').read_text())
           assert mod['name'] == 'AI Generator BBS'
           assert mod['entrypoints'].get('bbs-client-addon') == ['ru.oliver.bbsaiscene.BbsAiSceneAddon']
+          assert mod['entrypoints'].get('bbs-addon') == ['ru.oliver.bbsaiscene.BbsCoreAddon']
           assert mod['depends']['minecraft'] == '=1.20.1'
           assert mod['depends']['bbs'] == '2.7-1.20.1'
           scene = json.loads(Path('src/main/resources/assets/ai_generator_bbs/sample_scene.json').read_text())
@@ -88,7 +95,14 @@ jobs:
           grep -q 'manager.load(finalFilmId)' src/main/java/ru/oliver/bbsaiscene/NativeFilmBuilder.java
           grep -q 'savedActorCount' src/main/java/ru/oliver/bbsaiscene/NativeFilmBuilder.java
           grep -q 'sourceSidecar' src/main/java/ru/oliver/bbsaiscene/NativeFilmBuilder.java
-          echo 'Native model/texture pickers, 10k tick limit, token budget and .dat read-back validation verified.'
+          grep -q 'UISoundOverlayPanel' src/main/java/ru/oliver/bbsaiscene/AiSceneAudioOverlay.java
+          grep -q 'SceneAudioClip' src/main/java/ru/oliver/bbsaiscene/BbsCoreAddon.java
+          grep -q 'AudioClientClip.scheduleAudio(context, this, gain, loopPeriod)' src/main/java/ru/oliver/bbsaiscene/SceneAudioClip.java
+          grep -q 'distanceGain' src/main/java/ru/oliver/bbsaiscene/SceneAudioClip.java
+          grep -q 'AL_ROLLOFF_FACTOR' src/main/java/ru/oliver/bbsaiscene/SceneAudioClip.java
+          grep -q 'savedAudioClipCount' src/main/java/ru/oliver/bbsaiscene/NativeFilmBuilder.java
+          grep -q 'UIClip.register(SceneAudioClip.class' src/main/java/ru/oliver/bbsaiscene/BbsAiSceneAddon.java
+          echo 'Native model/texture pickers, 10k tick limit, native audio loop/spatial attenuation and .dat read-back verified.'
 
       - name: Build Fabric mod
         run: gradle clean build --no-daemon
@@ -99,11 +113,15 @@ jobs:
           test -f "$JAR_FILE"
           jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/NativeFilmBuilder.class'
           jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/BbsAiSceneAddon.class'
+          jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/BbsCoreAddon.class'
+          jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/SceneAudioClip.class'
+          jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/SceneAudioUIClip.class'
+          jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/AiSceneAudioOverlay.class'
           jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/BbsProjectFolders.class'
           jar tf "$JAR_FILE" | grep -q 'assets/ai_generator_bbs/sample_scene.json'
           unzip -p "$JAR_FILE" fabric.mod.json | grep -q 'AI Generator BBS'
           unzip -p "$JAR_FILE" fabric.mod.json | grep -q 'bbs-client-addon'
-          ! unzip -p "$JAR_FILE" fabric.mod.json | grep -q '"bbs-addon"'
+          unzip -p "$JAR_FILE" fabric.mod.json | grep -q 'bbs-addon'
           echo "Verified: $JAR_FILE"
 
       - name: Upload Fabric mod
@@ -123,6 +141,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.MOD_VERSION }}-source
-          path: AI-Generator-BBS-0.3.6-source.zip
+          path: AI-Generator-BBS-${{ env.MOD_VERSION }}-source.zip
           if-no-files-found: error
           retention-days: 30

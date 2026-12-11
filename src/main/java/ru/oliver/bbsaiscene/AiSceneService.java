@@ -231,7 +231,7 @@ final class AiSceneService {
             .timeout(Duration.ofSeconds(240))
             .header("Content-Type", "application/json")
             .header("Accept", "application/json")
-            .header("User-Agent", "AI-Generator-BBS/0.3.6");
+            .header("User-Agent", "AI-Generator-BBS/0.3.7");
         if (config.apiKey != null && !config.apiKey.isBlank()) {
             builder.header("Authorization", "Bearer " + config.apiKey.trim());
         }

@@ -2,6 +2,10 @@ package ru.oliver.bbsaiscene;
 
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import mchorse.bbs_mod.l10n.keys.IKey;
 import mchorse.bbs_mod.resources.Link;
 import mchorse.bbs_mod.ui.dashboard.UIDashboard;
@@ -12,6 +16,7 @@ import mchorse.bbs_mod.ui.framework.elements.input.UITexturePicker;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextarea;
 import mchorse.bbs_mod.ui.framework.elements.input.text.UITextbox;
 import mchorse.bbs_mod.ui.framework.elements.overlay.UIStringOverlayPanel;
+import mchorse.bbs_mod.ui.framework.elements.overlay.UIOverlay;
 import mchorse.bbs_mod.ui.framework.elements.utils.UIText;
 import mchorse.bbs_mod.ui.forms.editors.panels.widgets.UIModelPicker;
 import net.minecraft.client.MinecraftClient;
@@ -19,6 +24,7 @@ import net.minecraft.client.MinecraftClient;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -38,8 +44,15 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
     private final UIButton projectButton;
     private final UIButton generateButton;
     private final UIButton createFilmButton;
+    private final UIButton audioButton;
 
     private String selectedProjectFolder = "";
+    private String audioLink = "";
+    private String audioActorId = "";
+    private boolean audioLooping;
+    private double audioStartSeconds;
+    private double audioMaxDistance = 32.0D;
+    private double audioVolume = 1.0D;
     private volatile String lastJson = "";
     private volatile String lastPrompt = "";
     private volatile boolean generating;
@@ -48,6 +61,12 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
         super(dashboard);
         AiSceneConfig config = AiSceneConfig.load();
         selectedProjectFolder = config.projectFolder;
+        audioLink = config.audioLink;
+        audioActorId = config.audioActorId;
+        audioLooping = config.audioLooping;
+        audioStartSeconds = config.audioStartSeconds;
+        audioMaxDistance = config.audioMaxDistance;
+        audioVolume = config.audioVolume;
 
         UIText heading = new UIText("AI Generator BBS");
         heading.color(0xFFFFFFFF, true);
@@ -164,6 +183,11 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
         place(createFilmButton, 442, 0.725F, 142, 26);
         add(createFilmButton);
 
+        audioButton = new UIButton(IKey.raw("Настроить звук"), button -> openAudioSettings());
+        place(audioButton, 592, 0.725F, 132, 26);
+        add(audioButton);
+        updateAudioButton();
+
         UIButton testFilmButton = new UIButton(IKey.raw("Тестовый фильм"), button -> createTestFilm());
         place(testFilmButton, 18, 0.775F, 142, 26);
         add(testFilmButton);
@@ -202,6 +226,42 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
         projectButton.label = IKey.raw(label);
     }
 
+
+    private void updateAudioButton() {
+        String label = audioLink == null || audioLink.isBlank() ? "Звук: выкл." : "Звук: " + audioFileName(audioLink);
+        audioButton.label = IKey.raw(label);
+    }
+    private void openAudioSettings() {
+        List<AiSceneAudioOverlay.ActorChoice> choices = readActorChoices(lastJson);
+        AiSceneAudioOverlay.Settings current = new AiSceneAudioOverlay.Settings(audioLink,audioLooping,audioStartSeconds,audioActorId,audioMaxDistance,audioVolume);
+        AiSceneAudioOverlay overlay = new AiSceneAudioOverlay(getContext(),current,choices,selected -> {
+            audioLink=selected.soundLink(); audioLooping=selected.looping(); audioStartSeconds=selected.startSeconds();
+            audioActorId=selected.actorId(); audioMaxDistance=selected.maxDistance(); audioVolume=selected.volume();
+            updateAudioButton();
+            try { currentConfig().save(); status.text(audioLink.isBlank()?"Звуковая дорожка выключена. Настройки сохранены.":"Настройки звука сохранены. BBS добавит нативный аудиоклип в таймлайн фильма."); }
+            catch(Exception exception){status.text("Настройки звука применены, но не удалось сохранить конфиг: "+safeMessage(exception));}
+        });
+        UIOverlay.addOverlay(getContext(),overlay);
+    }
+    private static List<AiSceneAudioOverlay.ActorChoice> readActorChoices(String json) {
+        if(json==null||json.isBlank()) return List.of();
+        try {
+            JsonObject root=JsonParser.parseString(json).getAsJsonObject();
+            JsonArray actors=root.has("actors")&&root.get("actors").isJsonArray()?root.getAsJsonArray("actors"):new JsonArray();
+            List<AiSceneAudioOverlay.ActorChoice> choices=new ArrayList<>();
+            for(int i=0;i<actors.size()&&i<80;i++){
+                JsonElement el=actors.get(i); if(!el.isJsonObject()) continue; JsonObject actor=el.getAsJsonObject();
+                String id=actor.has("id")?actor.get("id").getAsString():"actor_"+i;
+                String name=actor.has("name")?actor.get("name").getAsString():"Персонаж "+(i+1);
+                if(!id.isBlank()) choices.add(new AiSceneAudioOverlay.ActorChoice(id,name));
+            }
+            return choices;
+        } catch(RuntimeException ignored){return List.of();}
+    }
+    private static String audioFileName(String link) {
+        String value=link==null?"":link; int slash=Math.max(value.lastIndexOf('/'),value.lastIndexOf('\\'));
+        String name=slash>=0?value.substring(slash+1):value; return name.length()>17?name.substring(0,14)+"…":name;
+    }
     private void chooseProject() {
         try {
             List<String> projects = BbsProjectFolders.listExistingProjects();
@@ -305,6 +365,10 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
         config.sceneTitle = sceneTitleBox.getText().trim();
         config.actorModel = actorModelBox.getText().trim();
         config.actorTexture = actorTextureBox.getText().trim();
+        config.audioLink=audioLink==null?"":audioLink;
+        config.audioActorId=audioActorId==null?"":audioActorId;
+        config.audioLooping=audioLooping; config.audioStartSeconds=audioStartSeconds;
+        config.audioMaxDistance=audioMaxDistance; config.audioVolume=audioVolume;
         return config;
     }
 
@@ -313,7 +377,7 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
             selectedProjectFolder,
             sceneTitleBox.getText().trim(),
             actorModelBox.getText().trim(),
-            actorTextureBox.getText().trim()
+            actorTextureBox.getText().trim(), audioLink, audioLooping, audioStartSeconds, audioActorId, audioMaxDistance, audioVolume
         );
     }
 
@@ -431,7 +495,10 @@ public final class AiSceneGeneratorPanel extends UIDashboardPanel {
             + film.cameraClipCount() + ", длительность: " + film.durationTicks() + " тиков ("
             + String.format(java.util.Locale.ROOT, "%.1f", film.durationSeconds()) + " сек.). Файл: "
             + film.file() + ". Стартовая модель: " + film.actorModel() + ", текстура: " + film.actorTexture()
-            + ". Каждый Replay-персонаж дальше редактируется отдельно в BBS.";
+            + ". Каждый Replay-персонаж дальше редактируется отдельно в BBS. "
+            + (film.audioClipCount()==0?"Звук сцены не добавлялся.":"Аудиоклип: "+film.audioFile()
+              +(film.audioLooping()?" — повтор до конца дорожки":" — однократное воспроизведение")
+              +(film.audioActorId().isBlank()?" — фоновый звук.":" — источник: Replay "+film.audioActorId()+"."));
     }
 
     private void copyJson() {

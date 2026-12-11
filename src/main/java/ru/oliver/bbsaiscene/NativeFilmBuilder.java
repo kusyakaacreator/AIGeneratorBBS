@@ -6,6 +6,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import mchorse.bbs_mod.BBSMod;
 import mchorse.bbs_mod.BBSModClient;
+import mchorse.bbs_mod.audio.SoundBuffer;
+import mchorse.bbs_mod.audio.SoundManager;
 import mchorse.bbs_mod.camera.clips.overwrite.KeyframeClip;
 import mchorse.bbs_mod.camera.clips.misc.SubtitleClip;
 import mchorse.bbs_mod.film.Film;
@@ -96,6 +98,20 @@ final class NativeFilmBuilder {
             throw new IOException("Текстура/скин «" + selectedTexture + "» не найдена в ресурсах BBS. Открой обозреватель текстур и выбери существующий файл.");
         }
 
+
+        Link selectedAudio=null;
+        String audioReference=safeOptionText(options.audioLink(),512,"");
+        if(!audioReference.isBlank()){
+            try{selectedAudio=Link.create(audioReference);}
+            catch(RuntimeException exception){throw new IOException("Не удалось разобрать ссылку выбранного аудиофайла BBS: "+audioReference,exception);}
+            if(selectedAudio==null||selectedAudio.path==null||selectedAudio.path.isBlank())
+                throw new IOException("Выбран некорректный аудиофайл BBS. Открой штатный обозреватель звуков и выбери файл заново.");
+            SoundManager sounds=BBSModClient.getSounds();
+            if(sounds==null) throw new IOException("Аудиосистема BBS ещё не загружена. Перезайди в мир и выбери звук повторно.");
+            SoundBuffer audioBuffer=sounds.get(selectedAudio,true);
+            if(audioBuffer==null||!Float.isFinite(audioBuffer.getDuration())||audioBuffer.getDuration()<=0.0F)
+                throw new IOException("BBS не смог открыть выбранный звук «"+selectedAudio+"». Проверь файл и формат аудио.");
+        }
         if (array(scene, "actors").isEmpty()) {
             throw new IOException("AI-сценарий не содержит персонажей — фильм не будет сохранён как пустой.");
         }
@@ -235,6 +251,29 @@ final class NativeFilmBuilder {
             film.camera.addClip(fallback);
         }
 
+
+        SceneAudioClip generatedAudioClip=null;
+        String attachedReplayId="";
+        if(selectedAudio!=null){
+            double start=options.audioStartSeconds();
+            if(!Double.isFinite(start)||start<0.0D||start>500.0D) throw new IOException("Время начала звука должно быть в пределах 0–500 секунд.");
+            int startTick=clampTick(start);
+            if(startTick>=totalTicks) throw new IOException("Звук начинается после окончания сцены. Увеличь длительность сцены или измени время начала звука.");
+            String requestedActorId=options.audioActorId()==null?"":options.audioActorId().trim();
+            if(!requestedActorId.isBlank()){
+                ActorTimeline attachedTimeline=actorTimelines.get(requestedActorId);
+                if(attachedTimeline==null) throw new IOException("Персонаж, выбранный источником звука, не найден в текущем сценарии. Открой «Настройка звука сцены» и выбери персонажа ещё раз.");
+                attachedReplayId=attachedTimeline.replay.getId();
+            }
+            generatedAudioClip=new SceneAudioClip();
+            generatedAudioClip.title.set("AI Generator BBS — "+selectedAudio.path);
+            generatedAudioClip.audio.set(selectedAudio); generatedAudioClip.offset.set(0);
+            generatedAudioClip.volume.set((float)clamp(options.audioVolume(),0.0D,1.0D));
+            generatedAudioClip.looping.set(options.audioLooping()); generatedAudioClip.actorId.set(attachedReplayId);
+            generatedAudioClip.maxDistance.set((float)clamp(options.audioMaxDistance(),1.0D,256.0D));
+            generatedAudioClip.layer.set(2); generatedAudioClip.tick.set(startTick);
+            generatedAudioClip.duration.set(Math.max(1,totalTicks-startTick)); film.camera.addClip(generatedAudioClip);
+        }
         String finalFilmId = filmId;
         File savedFile = manager.getFile(finalFilmId);
         if (!manager.save(finalFilmId, film.toData().asMap())) {
@@ -272,6 +311,18 @@ final class NativeFilmBuilder {
         }
 
         int savedCameraClips = reopened.camera.get().size();
+
+        long savedAudioClipCount=reopened.camera.get().stream().filter(SceneAudioClip.class::isInstance).count();
+        if((generatedAudioClip==null&&savedAudioClipCount!=0L)||(generatedAudioClip!=null&&savedAudioClipCount!=1L))
+            throw new IOException("Проверка аудиодорожки не прошла: в сохранённом .dat найдено "+savedAudioClipCount+" клипов звука.");
+        if(generatedAudioClip!=null){
+            SceneAudioClip savedAudioClip=reopened.camera.get().stream().filter(SceneAudioClip.class::isInstance)
+                .map(SceneAudioClip.class::cast).findFirst().orElseThrow();
+            if(!selectedAudio.equals(savedAudioClip.audio.get())||savedAudioClip.looping.get()!=options.audioLooping()
+                ||!attachedReplayId.equals(savedAudioClip.actorId.get())
+                ||savedAudioClip.tick.get().intValue()!=generatedAudioClip.tick.get().intValue())
+                throw new IOException("BBS сохранил фильм, но параметры звукового клипа не прошли проверку повторной загрузки.");
+        }
         Path sourceSidecar = savedFile.toPath().resolveSibling(
             savedFile.getName().substring(0, savedFile.getName().length() - 4) + ".ai.json");
         boolean sourceJsonSaved = false;
@@ -285,7 +336,9 @@ final class NativeFilmBuilder {
         return new FilmResult(title, finalFilmId, savedFile.toPath().toAbsolutePath(),
             savedActorCount, savedCameraClips, savedDurationTicks / (double) TICKS_PER_SECOND,
             options.projectFolder() == null ? "" : options.projectFolder(), modelKey, selectedTexture.toString(),
-            savedDurationTicks, sourceJsonSaved ? sourceSidecar.toAbsolutePath() : null);
+            savedDurationTicks, sourceJsonSaved ? sourceSidecar.toAbsolutePath() : null,
+            generatedAudioClip==null?0:1,selectedAudio==null?"":selectedAudio.toString(),
+            generatedAudioClip!=null&&options.audioLooping(),attachedReplayId);
     }
 
     @SuppressWarnings("unchecked")
@@ -640,13 +693,11 @@ final class NativeFilmBuilder {
 
     private record Vec3(double x, double y, double z) {}
 
-    record ExportOptions(String projectFolder, String sceneTitle, String actorModel, String actorTexture) {
-        static ExportOptions defaults() {
-            return new ExportOptions("", "", DEFAULT_MODEL, "assets:" + DEFAULT_TEXTURE);
-        }
+    record ExportOptions(String projectFolder,String sceneTitle,String actorModel,String actorTexture,
+        String audioLink,boolean audioLooping,double audioStartSeconds,String audioActorId,double audioMaxDistance,double audioVolume){
+        static ExportOptions defaults(){return new ExportOptions("","",DEFAULT_MODEL,"assets:"+DEFAULT_TEXTURE,"",false,0.0D,"",32.0D,1.0D);}
     }
-
-    record FilmResult(String title, String id, java.nio.file.Path file, int actorCount,
-                      int cameraClipCount, double durationSeconds, String projectFolder,
-                      String actorModel, String actorTexture, int durationTicks, java.nio.file.Path sourceJsonFile) {}
+    record FilmResult(String title,String id,java.nio.file.Path file,int actorCount,int cameraClipCount,double durationSeconds,
+        String projectFolder,String actorModel,String actorTexture,int durationTicks,java.nio.file.Path sourceJsonFile,
+        int audioClipCount,String audioFile,boolean audioLooping,String audioActorId){}
 }

@@ -24,6 +24,13 @@ final class AiSceneConfig {
     String actorModel = "player/steve";
     String actorTexture = "assets:models/player/steve/steve.png";
 
+    String audioLink = "";
+    boolean audioLooping = false;
+    double audioStartSeconds = 0.0D;
+    String audioActorId = "";
+    double audioMaxDistance = 32.0D;
+    double audioVolume = 1.0D;
+
     static AiSceneConfig load() {
         if (!Files.exists(CONFIG_FILE)) return new AiSceneConfig();
         try {
@@ -49,6 +56,15 @@ final class AiSceneConfig {
         if (sceneTitle == null) sceneTitle = "";
         if (actorModel == null || actorModel.isBlank()) actorModel = "player/steve";
         if (actorTexture == null || actorTexture.isBlank()) actorTexture = "assets:models/player/steve/steve.png";
+
+        if (audioLink == null) audioLink = "";
+        if (audioActorId == null) audioActorId = "";
+        if (!Double.isFinite(audioStartSeconds)) audioStartSeconds = 0.0D;
+        if (!Double.isFinite(audioMaxDistance)) audioMaxDistance = 32.0D;
+        if (!Double.isFinite(audioVolume)) audioVolume = 1.0D;
+        audioStartSeconds = Math.max(0.0D, Math.min(500.0D, audioStartSeconds));
+        audioMaxDistance = Math.max(1.0D, Math.min(256.0D, audioMaxDistance));
+        audioVolume = Math.max(0.0D, Math.min(1.0D, audioVolume));
         return this;
     }
 }
