@@ -12,7 +12,7 @@ permissions:
 env:
   JAVA_VERSION: '21'
   GRADLE_VERSION: '9.2.0'
-  MOD_VERSION: '0.3.1'
+  MOD_VERSION: '0.3.2'
 
 jobs:
   build:
@@ -45,6 +45,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Verify runtime compatibility target
+        run: |
+          grep -q "modCompileOnly 'net.fabricmc.fabric-api:fabric-api:0.92.6+1.20.1'" build.gradle
+          grep -q '"fabric-api": "\*"' src/main/resources/fabric.mod.json
+          echo "Compile API baseline: Fabric API 0.92.6+1.20.1"
+          echo "Runtime: Forge 1.20.1 + Connector + Forgified Fabric API 0.92.6+1.11.15+1.20.1"
 
       - name: Validate metadata and demo scene
         run: |
