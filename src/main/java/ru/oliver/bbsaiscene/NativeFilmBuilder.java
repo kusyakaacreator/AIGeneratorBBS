@@ -96,7 +96,7 @@ final class NativeFilmBuilder {
             throw new IOException("Текстура/скин «" + selectedTexture + "» не найдена в ресурсах BBS. Открой обозреватель текстур и выбери существующий файл.");
         }
 
-        if (actors(scene, "actors").isEmpty()) {
+        if (array(scene, "actors").isEmpty()) {
             throw new IOException("AI-сценарий не содержит персонажей — фильм не будет сохранён как пустой.");
         }
 
@@ -253,12 +253,12 @@ final class NativeFilmBuilder {
                 + " создан, но BBS не смог повторно открыть его. Проверь лог latest.log.");
         }
 
-        int savedActorCount = reopened.replays.get().size();
+        int savedActorCount = reopened.replays.getList().size();
         if (savedActorCount != actorTimelines.size()) {
             throw new IOException("Проверка .dat не прошла: записано персонажей " + savedActorCount
                 + " из " + actorTimelines.size() + ".");
         }
-        for (Replay replay : reopened.replays.get()) {
+        for (Replay replay : reopened.replays.getList()) {
             if (replay.keyframes.x.isEmpty() || replay.keyframes.y.isEmpty() || replay.keyframes.z.isEmpty()) {
                 throw new IOException("У персонажа «" + replay.label.get()
                     + "» нет позиционных keyframes. Фильм не считается готовым к редактированию.");
