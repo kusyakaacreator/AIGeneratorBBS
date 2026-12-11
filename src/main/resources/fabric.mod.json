@@ -8,7 +8,7 @@
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
-    "bbs-addon": [
+    "bbs-client-addon": [
       "ru.oliver.bbsaiscene.BbsAiSceneAddon"
     ]
   },
