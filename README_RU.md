@@ -1,18 +1,25 @@
-# AI Generator BBS — Fabric 1.20.1 — версия 0.3.1
+# AI Generator BBS — Forge 1.20.1 + Sinytra Connector — версия 0.3.2
 
 **AI Generator BBS** — клиентский аддон для **BBS FS 2.7 на Minecraft 1.20.1 (Fabric)**. Он добавляет собственную вкладку в Dashboard BBS. Пользователь описывает сцену обычным языком, AI возвращает структурированный сценарий, а мод преобразует его в нативный фильм BBS (`.dat`) с персонажами Replay, keyframes, клипами камеры и маркерами реплик/действий.
 
 ## Совместимость
 
 - Minecraft **1.20.1**;
-- **Fabric Loader** 0.15.0 или новее;
-- **Fabric API** для 1.20.1;
+- **Minecraft Forge 47.1.3 или новее**;
+- **Sinytra Connector** для Forge 1.20.1 — он загружает Fabric-моды BBS и этот аддон в Forge-среде;
+- **Forgified Fabric API 0.92.6+1.11.15+1.20.1** — именно Forge-библиотека, предоставленная пользователем;
 - **BBS FS 2.7 для Minecraft 1.20.1** — точный JAR находится в `libs/bbs-2.7-1.20.1.jar`;
-- Java 21 для сборки; мод компилируется с target Java 17 для Minecraft 1.20.1.
+- Java 21 для сборки; код компилируется с target Java 17.
 
-Это **Fabric-мод**, не Forge-мод. Для этой версии нужно запускать именно Fabric-профиль с Fabric-сборкой BBS.
+**Важно:** сам AI Generator BBS остаётся Fabric-совместимым аддоном BBS. В Forge-сборке он должен запускаться через Sinytra Connector. Это не отдельный Forge-мод с `mods.toml`.
 
-## Что делает версия 0.3.1
+### Почему в Gradle указана обычная Fabric API
+
+Исходники компилируются против upstream Fabric API **0.92.6+1.20.1** — это та же базовая версия API, что лежит в основе предоставленного Forgified Fabric API. В самой игре используется только Forge-версия **0.92.6+1.11.15+1.20.1**. Она устанавливается отдельно в `mods` и не встраивается в JAR аддона.
+
+Загруженный JAR Forgified Fabric API объявляет Forge mod ID `fabric_api`, предоставляет алиасы `fabric` и `fabric-api`, требует Forge от 47.1.3 и Minecraft 1.20.1. Поэтому не устанавливай одновременно обычный Fabric API в Forge-профиль.
+
+## Что делает версия 0.3.2
 
 - Исправляет регистрацию аддона: используется точный Fabric entrypoint `bbs-addon`, который BBS 2.7 загружает через `BBSAddonMod`.
 - CI проверяет SHA-256 встроенной зависимости BBS, наличие классов панели и конвертера, а также правильный entrypoint в итоговом JAR.
@@ -36,11 +43,14 @@ AI не строит здания/декорации в мире и не соз�
 
 ## Установка
 
-1. Установи Minecraft 1.20.1 с Fabric Loader.
-2. Установи Fabric API для 1.20.1.
-3. Установи BBS FS 2.7 для Minecraft 1.20.1.
-4. Помести `ai-generator-bbs-0.3.1.jar` в папку `mods`.
-5. Запусти игру и открой Dashboard BBS. В списке панелей должна появиться вкладка **AI Generator BBS**.
+1. Установи Minecraft 1.20.1 с **Forge 47.1.3 или новее**.
+2. Установи **Sinytra Connector** для Minecraft 1.20.1.
+3. Установи предоставленный **Forgified Fabric API 0.92.6+1.11.15+1.20.1** в папку `mods`.
+4. Установи BBS FS 2.7 и его необходимые зависимости для Connector.
+5. Помести `ai-generator-bbs-0.3.2.jar` в папку `mods`.
+6. Запусти именно Forge-профиль с Connector и открой Dashboard BBS. В списке панелей должна появиться вкладка **AI Generator BBS**.
+
+Не запускай этот комплект через чистый Fabric Loader: Forgified Fabric API — Forge-мод, а не обычный Fabric API JAR.
 
 ## Настройка AI
 
@@ -81,7 +91,7 @@ AI не строит здания/декорации в мире и не соз�
 2. Загрузи **всё содержимое проекта**, включая скрытую папку `.github` и папку `libs` с BBS JAR.
 3. Открой вкладку **Actions**.
 4. Выбери workflow **Build AI Generator BBS** и нажми **Run workflow** (либо дождись автоматической сборки после push).
-5. После зелёной сборки скачай артефакт **AI-Generator-BBS-0.3.1**. Внутри будет установочный Fabric JAR.
+5. После зелёной сборки скачай артефакт **AI-Generator-BBS-0.3.2**. Внутри будет установочный JAR аддона для Forge + Connector.
 
 ## Проверка перед подключением AI
 
@@ -89,13 +99,13 @@ AI не строит здания/декорации в мире и не соз�
 
 ## Локальная сборка
 
-Требуются JDK 21 и Gradle 9.2.0 или новее, совместимая с Fabric Loom 1.15.5. Из корня проекта выполни:
+Требуются JDK 21 и Gradle 9.2.0 или новее, совместимая с Fabric Loom 1.15.5. Сборка создаёт Fabric-совместимый аддон, предназначенный для загрузки в Forge через Sinytra Connector. Из корня проекта выполни:
 
 ```powershell
 gradle clean build --no-daemon
 ```
 
-Основной remapped JAR должен появиться в `build/libs/ai-generator-bbs-0.3.1.jar`.
+Основной remapped JAR должен появиться в `build/libs/ai-generator-bbs-0.3.2.jar`.
 
 ## Зависимость BBS
 
