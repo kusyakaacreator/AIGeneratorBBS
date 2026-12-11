@@ -271,8 +271,8 @@ final class AiSceneService {
         JsonArray shots = optionalArray(scene, "camera_shots");
         if (actors.isEmpty()) throw new IOException("AI не добавил ни одного персонажа.");
         if (actors.size() > 12) throw new IOException("Слишком много персонажей (максимум 12).");
-        if (beats.size() > 500) throw new IOException("Слишком много действий (максимум 200).");
-        if (shots.size() > 150) throw new IOException("Слишком много планов камеры (максимум 60).");
+        if (beats.size() > 500) throw new IOException("Слишком много действий (максимум 500).");
+        if (shots.size() > 150) throw new IOException("Слишком много планов камеры (максимум 150).");
 
         scene.addProperty("title", cleanText(stringOr(scene, "title", "AI Scene"), 64, "AI Scene"));
         double requestedDuration = number(scene, "duration_seconds", 30);
