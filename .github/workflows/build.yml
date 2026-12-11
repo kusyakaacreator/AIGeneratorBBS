@@ -12,7 +12,7 @@ permissions:
 env:
   JAVA_VERSION: '21'
   GRADLE_VERSION: '9.2.0'
-  MOD_VERSION: '0.3.2'
+  MOD_VERSION: '0.3.3'
 
 jobs:
   build:
@@ -31,7 +31,7 @@ jobs:
 
       - name: Verify BBS addon API contract
         run: |
-          javap -classpath libs/bbs-2.7-1.20.1.jar -c -p mchorse.bbs_mod.BBSMod | grep -q 'bbs-addon'
+          javap -classpath libs/bbs-2.7-1.20.1.jar -c -p mchorse.bbs_mod.BBSModClient | grep -q 'bbs-client-addon'
           jar tf libs/bbs-2.7-1.20.1.jar | grep -q 'mchorse/bbs_mod/api/BBSAddonMod.class'
           jar tf libs/bbs-2.7-1.20.1.jar | grep -q 'mchorse/bbs_mod/api/client/events/RegisterDashboardPanelsEvent.class'
 
@@ -50,8 +50,9 @@ jobs:
         run: |
           grep -q "modCompileOnly 'net.fabricmc.fabric-api:fabric-api:0.92.6+1.20.1'" build.gradle
           grep -q '"fabric-api": "\*"' src/main/resources/fabric.mod.json
-          echo "Compile API baseline: Fabric API 0.92.6+1.20.1"
-          echo "Runtime: Forge 1.20.1 + Connector + Forgified Fabric API 0.92.6+1.11.15+1.20.1"
+          grep -q '"bbs-client-addon"' src/main/resources/fabric.mod.json
+          echo "BBS client addon entrypoint: bbs-client-addon"
+          echo "Forge runtime: Forge 1.20.1 + Sinytra Connector 1.0.0-beta.49 + user's Forgified Fabric API"
 
       - name: Validate metadata and demo scene
         run: |
@@ -60,7 +61,7 @@ jobs:
           from pathlib import Path
           mod = json.loads(Path('src/main/resources/fabric.mod.json').read_text())
           assert mod['name'] == 'AI Generator BBS'
-          assert mod['entrypoints'].get('bbs-addon') == ['ru.oliver.bbsaiscene.BbsAiSceneAddon']
+          assert mod['entrypoints'].get('bbs-client-addon') == ['ru.oliver.bbsaiscene.BbsAiSceneAddon']
           assert mod['depends']['minecraft'] == '=1.20.1'
           assert mod['depends']['bbs'] == '2.7-1.20.1'
           scene = json.loads(Path('src/main/resources/assets/ai_generator_bbs/sample_scene.json').read_text())
@@ -85,8 +86,8 @@ jobs:
           jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/BbsAiSceneAddon.class'
           jar tf "$JAR_FILE" | grep -q 'assets/ai_generator_bbs/sample_scene.json'
           unzip -p "$JAR_FILE" fabric.mod.json | grep -q 'AI Generator BBS'
-          unzip -p "$JAR_FILE" fabric.mod.json | grep -q 'bbs-addon'
-          ! unzip -p "$JAR_FILE" fabric.mod.json | grep -q 'bbs-client-addon'
+          unzip -p "$JAR_FILE" fabric.mod.json | grep -q 'bbs-client-addon'
+          ! unzip -p "$JAR_FILE" fabric.mod.json | grep -q '"bbs-addon"'
           echo "Verified: $JAR_FILE"
 
       - name: Upload Fabric mod
