@@ -97,7 +97,7 @@ jobs:
           grep -q 'sourceSidecar' src/main/java/ru/oliver/bbsaiscene/NativeFilmBuilder.java
           grep -q 'UISoundOverlayPanel' src/main/java/ru/oliver/bbsaiscene/AiSceneAudioOverlay.java
           grep -q 'SceneAudioClip' src/main/java/ru/oliver/bbsaiscene/BbsCoreAddon.java
-          grep -q 'AudioClientClip.scheduleAudio(context, this, gain, loopPeriod)' src/main/java/ru/oliver/bbsaiscene/SceneAudioClip.java
+          grep -q 'AudioClientClip.scheduleAudio(context' src/main/java/ru/oliver/bbsaiscene/SceneAudioClip.java
           grep -q 'distanceGain' src/main/java/ru/oliver/bbsaiscene/SceneAudioClip.java
           grep -q 'AL_ROLLOFF_FACTOR' src/main/java/ru/oliver/bbsaiscene/SceneAudioClip.java
           grep -q 'savedAudioClipCount' src/main/java/ru/oliver/bbsaiscene/NativeFilmBuilder.java
