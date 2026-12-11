@@ -20,6 +20,8 @@ import net.minecraft.client.MinecraftClient;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -40,7 +42,8 @@ final class NativeFilmBuilder {
 
     private NativeFilmBuilder() {}
 
-    static FilmResult create(String json, String originalPrompt) throws Exception {
+    static FilmResult create(String json, String originalPrompt, ExportOptions options) throws Exception {
+        if (options == null) options = ExportOptions.defaults();
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.world == null) {
             throw new IOException("Открой мир Minecraft перед генерацией фильма BBS.");
@@ -62,9 +65,29 @@ final class NativeFilmBuilder {
             throw new IOException("Не удалось создать папку фильмов BBS: " + filmsFolder.getAbsolutePath());
         }
 
-        String title = stringOr(scene, "title", "AI Scene");
-        String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS"));
-        String filmId = "AI_Generator_BBS_" + slug(title) + "_" + stamp;
+        String generatedTitle = stringOr(scene, "title", "AI Scene");
+        String title = cleanFileName(options.sceneTitle().isBlank() ? generatedTitle : options.sceneTitle());
+        if (title.isBlank()) title = "AI Scene";
+
+        Path projectPath = BbsProjectFolders.resolveProjectFolder(manager, options.projectFolder());
+        String projectRelative = options.projectFolder() == null ? "" : options.projectFolder().trim().replace('\\', '/');
+        projectRelative = projectRelative.replaceAll("^/+|/+$", "");
+        String baseId = projectRelative.isBlank() ? title : projectRelative + "/" + title;
+        String filmId = uniqueFilmId(manager, baseId);
+        File destination = manager.getFile(filmId);
+        Path destinationPath = destination.toPath().toAbsolutePath().normalize();
+        if (!destinationPath.startsWith(projectPath)) {
+            throw new IOException("Путь создаваемого фильма вышел за пределы выбранного проекта BBS.");
+        }
+        Files.createDirectories(destinationPath.getParent());
+
+        String modelKey = cleanText(options.actorModel(), 160, DEFAULT_MODEL);
+        String textureReference = cleanText(options.actorTexture(), 320, "assets:" + DEFAULT_TEXTURE);
+        Link selectedTexture = Link.create(textureReference);
+        if (selectedTexture.path == null || selectedTexture.path.isBlank()) {
+            selectedTexture = Link.assets(DEFAULT_TEXTURE);
+        }
+
         Film film = manager.create(filmId, new mchorse.bbs_mod.data.types.MapType());
         film.description.set("Создано с помощью AI Generator BBS.\nПромт: " + (originalPrompt == null ? "" : originalPrompt));
         film.stampCreationTimeNow();
@@ -90,8 +113,8 @@ final class NativeFilmBuilder {
 
             ModelForm form = new ModelForm();
             form.name.set(actorName);
-            form.model.set(DEFAULT_MODEL);
-            form.texture.set(Link.assets(DEFAULT_TEXTURE));
+            form.model.set(modelKey);
+            form.texture.set(selectedTexture);
 
             Replay replay = film.replays.addReplay();
             form.boneTracks.set(true);
@@ -206,7 +229,8 @@ final class NativeFilmBuilder {
         }
 
         return new FilmResult(title, finalFilmId, manager.getFile(finalFilmId).toPath().toAbsolutePath(),
-            actorTimelines.size(), film.camera.get().size(), totalTicks / (double) TICKS_PER_SECOND);
+            actorTimelines.size(), film.camera.get().size(), totalTicks / (double) TICKS_PER_SECOND,
+            options.projectFolder() == null ? "" : options.projectFolder(), modelKey, selectedTexture.toString());
     }
 
     @SuppressWarnings("unchecked")
@@ -476,6 +500,26 @@ final class NativeFilmBuilder {
         return Math.max(min, Math.min(max, value));
     }
 
+    private static String cleanFileName(String value) {
+        if (value == null) return "";
+        String cleaned = value.trim().replaceAll("[\\p{Cntrl}<>:\"/\\\\|?*]", "_")
+            .replaceAll("\\s+", " ").replaceAll("^[. ]+|[. ]+$", "");
+        if (cleaned.length() > 80) cleaned = cleaned.substring(0, 80).trim();
+        return cleaned;
+    }
+
+    private static String uniqueFilmId(FilmManager manager, String baseId) {
+        String candidate = baseId;
+        int suffix = 2;
+        while (manager.exists(candidate)) {
+            int slash = baseId.lastIndexOf('/');
+            String parent = slash >= 0 ? baseId.substring(0, slash + 1) : "";
+            String name = slash >= 0 ? baseId.substring(slash + 1) : baseId;
+            candidate = parent + name + " (" + suffix++ + ")";
+        }
+        return candidate;
+    }
+
     private static String slug(String title) {
         String value = title.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}_-]+", "_")
             .replaceAll("^_+|_+$", "");
@@ -534,6 +578,13 @@ final class NativeFilmBuilder {
 
     private record Vec3(double x, double y, double z) {}
 
+    record ExportOptions(String projectFolder, String sceneTitle, String actorModel, String actorTexture) {
+        static ExportOptions defaults() {
+            return new ExportOptions("", "", DEFAULT_MODEL, "assets:" + DEFAULT_TEXTURE);
+        }
+    }
+
     record FilmResult(String title, String id, java.nio.file.Path file, int actorCount,
-                      int cameraClipCount, double durationSeconds) {}
+                      int cameraClipCount, double durationSeconds, String projectFolder,
+                      String actorModel, String actorTexture) {}
 }

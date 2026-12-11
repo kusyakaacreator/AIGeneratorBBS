@@ -17,6 +17,12 @@ final class AiSceneConfig {
     String model = "gpt-4o-mini";
     String apiKey = "";
 
+    /* BBS film library target and appearance defaults for newly generated Replay actors. */
+    String projectFolder = "";
+    String sceneTitle = "";
+    String actorModel = "player/steve";
+    String actorTexture = "assets:models/player/steve/steve.png";
+
     static AiSceneConfig load() {
         if (!Files.exists(CONFIG_FILE)) return new AiSceneConfig();
         try {
@@ -37,6 +43,10 @@ final class AiSceneConfig {
         if (endpoint == null || endpoint.isBlank()) endpoint = "https://api.openai.com/v1/chat/completions";
         if (model == null || model.isBlank()) model = "gpt-4o-mini";
         if (apiKey == null) apiKey = "";
+        if (projectFolder == null) projectFolder = "";
+        if (sceneTitle == null) sceneTitle = "";
+        if (actorModel == null || actorModel.isBlank()) actorModel = "player/steve";
+        if (actorTexture == null || actorTexture.isBlank()) actorTexture = "assets:models/player/steve/steve.png";
         return this;
     }
 }

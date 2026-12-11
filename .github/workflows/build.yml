@@ -12,7 +12,7 @@ permissions:
 env:
   JAVA_VERSION: '21'
   GRADLE_VERSION: '9.2.0'
-  MOD_VERSION: '0.3.3'
+  MOD_VERSION: '0.3.4'
 
 jobs:
   build:
@@ -84,6 +84,7 @@ jobs:
           test -f "$JAR_FILE"
           jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/NativeFilmBuilder.class'
           jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/BbsAiSceneAddon.class'
+          jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/BbsProjectFolders.class'
           jar tf "$JAR_FILE" | grep -q 'assets/ai_generator_bbs/sample_scene.json'
           unzip -p "$JAR_FILE" fabric.mod.json | grep -q 'AI Generator BBS'
           unzip -p "$JAR_FILE" fabric.mod.json | grep -q 'bbs-client-addon'
