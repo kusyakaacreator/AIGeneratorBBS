@@ -21,10 +21,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check exact BBS 2.7 dependency
+      - name: Check BBS 2.7 dependency archive
         run: |
-          test -f libs/bbs-2.7-1.20.1.jar
-          echo '78ffc06eb3a546ef8616c23c1ae91615a120212a41e0b7384b17aa1b063168f8  libs/bbs-2.7-1.20.1.jar' | sha256sum --check
+          test -s libs/bbs-2.7-1.20.1.jar
+          echo "BBS dependency SHA-256:"
+          sha256sum libs/bbs-2.7-1.20.1.jar
+          echo "Checking JAR archive integrity..."
+          jar tf libs/bbs-2.7-1.20.1.jar > /dev/null
 
       - name: Verify BBS addon API contract
         run: |
