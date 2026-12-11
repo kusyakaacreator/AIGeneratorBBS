@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'ru.oliver'
-version = '0.3.1'
+version = '0.3.2'
 
 base {
     archivesName = 'ai-generator-bbs'
@@ -18,7 +18,10 @@ dependencies {
     minecraft 'com.mojang:minecraft:1.20.1'
     mappings 'net.fabricmc:yarn:1.20.1+build.10:v2'
     modImplementation 'net.fabricmc:fabric-loader:0.16.14'
-    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.92.13+1.20.1'
+    // Compile against upstream Fabric API 0.92.6 (same API baseline as the user's Forgified Fabric API).
+    // Runtime on Forge uses Forgified Fabric API 0.92.6+1.11.15+1.20.1 through Sinytra Connector.
+    // Do not bundle the Forge-side Forgified JAR into this Fabric addon.
+    modCompileOnly 'net.fabricmc.fabric-api:fabric-api:0.92.6+1.20.1'
 
     // BBS FS is not published as a normal Maven dependency. This is the exact 2.7 / 1.20.1 JAR
     // supplied for this project; keep it in libs when building through GitHub Actions.
