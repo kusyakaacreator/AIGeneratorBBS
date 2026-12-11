@@ -1,0 +1,88 @@
+
+name: Build AI Generator BBS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: '21'
+  GRADLE_VERSION: '9.2.0'
+  MOD_VERSION: '0.3.1'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check exact BBS 2.7 dependency
+        run: |
+          test -f libs/bbs-2.7-1.20.1.jar
+          echo '78ffc06eb3a546ef8616c23c1ae91615a120212a41e0b7384b17aa1b063168f8  libs/bbs-2.7-1.20.1.jar' | sha256sum --check
+
+      - name: Verify BBS addon API contract
+        run: |
+          javap -classpath libs/bbs-2.7-1.20.1.jar -c -p mchorse.bbs_mod.BBSMod | grep -q 'bbs-addon'
+          jar tf libs/bbs-2.7-1.20.1.jar | grep -q 'mchorse/bbs_mod/api/BBSAddonMod.class'
+          jar tf libs/bbs-2.7-1.20.1.jar | grep -q 'mchorse/bbs_mod/api/client/events/RegisterDashboardPanelsEvent.class'
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Validate metadata and demo scene
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          mod = json.loads(Path('src/main/resources/fabric.mod.json').read_text())
+          assert mod['name'] == 'AI Generator BBS'
+          assert mod['entrypoints'].get('bbs-addon') == ['ru.oliver.bbsaiscene.BbsAiSceneAddon']
+          assert mod['depends']['minecraft'] == '=1.20.1'
+          assert mod['depends']['bbs'] == '2.7-1.20.1'
+          scene = json.loads(Path('src/main/resources/assets/ai_generator_bbs/sample_scene.json').read_text())
+          actor_ids = {actor['id'] for actor in scene['actors']}
+          assert actor_ids and all(beat['actor_id'] in actor_ids for beat in scene['beats'])
+          shots = sorted(scene['camera_shots'], key=lambda shot: shot['from_seconds'])
+          assert shots[0]['from_seconds'] == 0
+          for previous, current in zip(shots, shots[1:]):
+              assert previous['to_seconds'] == current['from_seconds']
+          assert shots[-1]['to_seconds'] == scene['duration_seconds']
+          print('Metadata and demo scene are valid.')
+          PY
+
+      - name: Build Fabric mod
+        run: gradle clean build --no-daemon
+
+      - name: Verify remapped mod JAR
+        run: |
+          JAR_FILE="build/libs/ai-generator-bbs-${MOD_VERSION}.jar"
+          test -f "$JAR_FILE"
+          jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/NativeFilmBuilder.class'
+          jar tf "$JAR_FILE" | grep -q 'ru/oliver/bbsaiscene/BbsAiSceneAddon.class'
+          jar tf "$JAR_FILE" | grep -q 'assets/ai_generator_bbs/sample_scene.json'
+          unzip -p "$JAR_FILE" fabric.mod.json | grep -q 'AI Generator BBS'
+          unzip -p "$JAR_FILE" fabric.mod.json | grep -q 'bbs-addon'
+          ! unzip -p "$JAR_FILE" fabric.mod.json | grep -q 'bbs-client-addon'
+          echo "Verified: $JAR_FILE"
+
+      - name: Upload Fabric mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Generator-BBS-${{ env.MOD_VERSION }}
+          path: build/libs/ai-generator-bbs-${{ env.MOD_VERSION }}.jar
+          if-no-files-found: error
+          retention-days: 30
